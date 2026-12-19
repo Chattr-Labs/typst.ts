@@ -3,7 +3,7 @@
 
 use typst::diag::FileResult;
 use typst::foundations::{Bytes, Datetime};
-use typst::layout::{Abs, Frame, FrameItem, Point};
+use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::visualize::FillRule;
 use typst::syntax::{FileId, Source, Span, SyntaxKind};
 use typst::text::{Font, FontBook};
@@ -78,14 +78,25 @@ pub(crate) fn jump(
     };
     let click = Point::new(Abs::pt(x), Abs::pt(y));
     let out = js_sys::Object::new();
-    let jump = match glyph_at(&page.frame, click) {
+    // Text under the click; else a shape, an image or a link; else the
+    // nearest text, for a click beside a line, between lines or between a
+    // table's cells.
+    let mut hit = glyph_at(&page.frame, click);
+    let mut jump = None;
+    if hit.is_none() {
+        jump = typst_ide::jump_from_click(&IdeView(world), doc, &page.frame, click);
+        if jump.is_none() {
+            hit = nearest_glyph(&page.frame, click).and_then(|near| glyph_at(&page.frame, near));
+        }
+    }
+    let jump = match hit {
         Some(hit) if hit.span.is_detached() => {
             set(&out, "text", hit.text.into())?;
             set(&out, "index", (hit.index as f64).into())?;
             return Ok(out.into());
         }
         Some(hit) => text_jump(world, &hit),
-        None => typst_ide::jump_from_click(&IdeView(world), doc, &page.frame, click),
+        None => jump,
     };
     let Some(jump) = jump else {
         return Ok(JsValue::UNDEFINED);
@@ -188,4 +199,62 @@ fn text_jump(world: &dyn World, hit: &GlyphHit) -> Option<Jump> {
         node.offset()
     };
     Some(Jump::File(source.id(), offset))
+}
+
+/// How far from text a click still counts as on it, in points; vertical
+/// distance counts double, so a click beside a line goes to that line
+/// rather than to the one above or below.
+const NEAR: f64 = 18.0;
+
+/// A point on the glyph nearest `click` (within `NEAR`), on the side of its
+/// middle the click is on, in the page's coordinates; or None.
+fn nearest_glyph(frame: &Frame, click: Point) -> Option<Point> {
+    let mut best: Option<(f64, Point)> = None;
+    nearest_in(frame, Transform::identity(), click, &mut best);
+    best.filter(|(d, _)| *d <= NEAR).map(|(_, p)| p)
+}
+
+/// `ts` takes the frame's coordinates to the page's.
+fn nearest_in(frame: &Frame, ts: Transform, click: Point, best: &mut Option<(f64, Point)>) {
+    for &(pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let ts = ts.pre_concat(Transform::translate(pos.x, pos.y)).pre_concat(group.transform);
+                nearest_in(&group.frame, ts, click, best);
+            }
+            FrameItem::Text(text) => {
+                let mut x = pos.x;
+                let top = pos.y - text.size;
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let corners = [
+                        Point::new(x, top),
+                        Point::new(x + width, top),
+                        Point::new(x, pos.y),
+                        Point::new(x + width, pos.y),
+                    ]
+                    .map(|p| p.transform(ts));
+                    let (mut l, mut r, mut t, mut b) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+                    for c in corners {
+                        l = l.min(c.x.to_pt());
+                        r = r.max(c.x.to_pt());
+                        t = t.min(c.y.to_pt());
+                        b = b.max(c.y.to_pt());
+                    }
+                    let (cx, cy) = (click.x.to_pt(), click.y.to_pt());
+                    let dx = if cx < l { l - cx } else if cx > r { cx - r } else { 0.0 };
+                    let dy = if cy < t { t - cy } else if cy > b { cy - b } else { 0.0 };
+                    let d = dx.hypot(dy * 2.0);
+                    if best.map_or(true, |(bd, _)| d < bd) {
+                        // A quarter of the way in from the side the click is on.
+                        let fx = if cx < (l + r) / 2.0 { 0.25 } else { 0.75 };
+                        let local = Point::new(x + width * fx, top + text.size * 0.5);
+                        *best = Some((d, local.transform(ts)));
+                    }
+                    x += width;
+                }
+            }
+            _ => {}
+        }
+    }
 }
