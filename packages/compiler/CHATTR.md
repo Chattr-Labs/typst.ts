@@ -23,14 +23,18 @@ the same license.
     number or a printed e-mail address. `near` is the nearest of the
     project's own text on the same line, and `others` is the line's other
     unplaced text.
-- `src/incr.rs`: `IncrServer` keeps the last compiled document and world and
-  exposes `jump_from_click`.
+- `src/incr.rs`: `IncrServer` keeps the last two compiled documents and
+  worlds and exposes `jump_from_click(page, x, y, previous?)`. With
+  `previous`, the click is answered from the document before the last, so
+  a preview that hasn't drawn the newest document yet gets answers for the
+  layout it shows.
 - `src/lib.rs`: declares the module and passes the world to `IncrServer::update`.
 - `Cargo.toml`: depends on `typst-ide`.
-- `package.json`: version `0.7.0+chattr.2` and this note.
+- `package.json`: version `0.7.0+chattr.3` and this note.
 
 ## Versions
 
+- `0.7.0+chattr.3`: keeps the previous document too (`previous` argument).
 - `0.7.0+chattr.2`: text before shapes, text near the click, the descender
   zone, package text, and `near`/`others` for unplaced text.
 - `0.7.0+chattr.1`: first build with `jump_from_click`.

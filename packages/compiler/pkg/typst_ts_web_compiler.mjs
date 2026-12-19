@@ -276,12 +276,12 @@ if (!('encodeInto' in cachedTextEncoder)) {
 
 let WASM_VECTOR_LEN = 0;
 
-function __wasm_bindgen_func_elem_978(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_978(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_980(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_980(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_37430(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_37430(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_37432(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_37432(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
 const IncrServerFinalization = (typeof FinalizationRegistry === 'undefined')
@@ -360,16 +360,18 @@ export class IncrServer {
     }
     /**
      * Where a click at (`x`, `y`) points on page `page` (0-based) of the
-     * last compiled document leads; see `jump::jump`.
+     * last compiled document leads, or of the one before it if `previous`;
+     * see `jump::jump`.
      * @param {number} page
      * @param {number} x
      * @param {number} y
+     * @param {boolean | null} [previous]
      * @returns {any}
      */
-    jump_from_click(page, x, y) {
+    jump_from_click(page, x, y, previous) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.incrserver_jump_from_click(retptr, this.__wbg_ptr, page, x, y);
+            wasm.incrserver_jump_from_click(retptr, this.__wbg_ptr, page, x, y, isLikeNone(previous) ? 0xFFFFFF : previous ? 1 : 0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -1409,7 +1411,7 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return __wasm_bindgen_func_elem_37430(a, state0.b, arg0, arg1);
+                    return __wasm_bindgen_func_elem_37432(a, state0.b, arg0, arg1);
                 } finally {
                     state0.a = a;
                 }
@@ -1521,7 +1523,7 @@ function __wbg_get_imports() {
     };
     imports.wbg.__wbindgen_cast_16b9dd06e091cf36 = function(arg0, arg1) {
         // Cast intrinsic for `Closure(Closure { dtor_idx: 263, function: Function { arguments: [Externref], shim_idx: 264, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-        const ret = makeMutClosure(arg0, arg1, wasm.__wasm_bindgen_func_elem_991, __wasm_bindgen_func_elem_978);
+        const ret = makeMutClosure(arg0, arg1, wasm.__wasm_bindgen_func_elem_993, __wasm_bindgen_func_elem_980);
         return addHeapObject(ret);
     };
     imports.wbg.__wbindgen_cast_2241b6af4c4b2941 = function(arg0, arg1) {

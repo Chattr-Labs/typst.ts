@@ -1,4 +1,4 @@
-// Modified by Chattr Labs (2026): keeps the last compiled document and world, and adds jump_from_click. See CHATTR.md.
+// Modified by Chattr Labs (2026): keeps the last two compiled documents and worlds, and adds jump_from_click. See CHATTR.md.
 
 use std::sync::Arc;
 
@@ -10,14 +10,20 @@ use wasm_bindgen::prelude::*;
 pub struct IncrServer {
     inner: IncrDocServer,
     /// The last compile's document and world, for `jump_from_click`.
-    last: Option<(Arc<TypstPagedDocument>, Arc<WorldComputeGraph<BrowserCompilerFeat>>)>,
+    last: Option<Compiled>,
+    /// The one before, for a click measured on a preview that hasn't drawn
+    /// the last one yet.
+    previous: Option<Compiled>,
 }
+
+type Compiled = (Arc<TypstPagedDocument>, Arc<WorldComputeGraph<BrowserCompilerFeat>>);
 
 impl Default for IncrServer {
     fn default() -> Self {
         let mut this = Self {
             inner: IncrDocServer::default(),
             last: None,
+            previous: None,
         };
         this.inner.set_should_attach_debug_info(true);
         this
@@ -33,7 +39,7 @@ impl IncrServer {
         // evicted by compiler
         // comemo::evict(30);
 
-        self.last = Some((doc.clone(), graph));
+        self.previous = self.last.replace((doc.clone(), graph));
         self.inner.pack_delta(&TypstDocument::Paged(doc))
     }
 }
@@ -51,12 +57,15 @@ impl IncrServer {
     pub fn reset(&mut self) {
         self.inner = IncrDocServer::default();
         self.last = None;
+        self.previous = None;
     }
 
     /// Where a click at (`x`, `y`) points on page `page` (0-based) of the
-    /// last compiled document leads; see `jump::jump`.
-    pub fn jump_from_click(&self, page: u32, x: f64, y: f64) -> Result<JsValue, JsValue> {
-        let Some((doc, graph)) = &self.last else {
+    /// last compiled document leads, or of the one before it if `previous`;
+    /// see `jump::jump`.
+    pub fn jump_from_click(&self, page: u32, x: f64, y: f64, previous: Option<bool>) -> Result<JsValue, JsValue> {
+        let compiled = if previous.unwrap_or(false) { &self.previous } else { &self.last };
+        let Some((doc, graph)) = compiled else {
             return Ok(JsValue::UNDEFINED);
         };
         crate::jump::jump(&graph.snap.world, doc, page as usize, x, y)

@@ -10,9 +10,10 @@ export class IncrServer {
   reset(): void;
   /**
    * Where a click at (`x`, `y`) points on page `page` (0-based) of the
-   * last compiled document leads; see `jump::jump`.
+   * last compiled document leads, or of the one before it if `previous`;
+   * see `jump::jump`.
    */
-  jump_from_click(page: number, x: number, y: number): any;
+  jump_from_click(page: number, x: number, y: number, previous?: boolean | null): any;
 }
 
 export class ProxyContext {
@@ -130,7 +131,7 @@ export interface InitOutput {
   readonly incrserver_set_attach_debug_info: (a: number, b: number) => void;
   readonly incrserver_current: (a: number, b: number) => void;
   readonly incrserver_reset: (a: number) => void;
-  readonly incrserver_jump_from_click: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly incrserver_jump_from_click: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
   readonly __wbg_typstcompiler_free: (a: number, b: number) => void;
   readonly get_font_info: (a: number) => number;
   readonly typstcompiler_reset: (a: number, b: number) => void;
@@ -173,9 +174,9 @@ export interface InitOutput {
   readonly qcms_white_point_sRGB: (a: number) => void;
   readonly lut_interp_linear16: (a: number, b: number, c: number) => number;
   readonly lut_inverse_interp16: (a: number, b: number, c: number) => number;
-  readonly __wasm_bindgen_func_elem_978: (a: number, b: number, c: number) => void;
-  readonly __wasm_bindgen_func_elem_991: (a: number, b: number) => void;
-  readonly __wasm_bindgen_func_elem_37430: (a: number, b: number, c: number, d: number) => void;
+  readonly __wasm_bindgen_func_elem_980: (a: number, b: number, c: number) => void;
+  readonly __wasm_bindgen_func_elem_993: (a: number, b: number) => void;
+  readonly __wasm_bindgen_func_elem_37432: (a: number, b: number, c: number, d: number) => void;
   readonly __wbindgen_export: (a: number, b: number) => number;
   readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_export3: (a: number) => void;

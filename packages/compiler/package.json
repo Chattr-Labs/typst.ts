@@ -1,6 +1,6 @@
 {
   "name": "@myriaddreamin/typst-ts-web-compiler",
-  "version": "0.7.0+chattr.2",
+  "version": "0.7.0+chattr.3",
   "description": "Modified build of typst.ts's web compiler (adds IncrServer.jump_from_click). Not an official release; see CHATTR.md.",
   "author": "Myriad-Dreamin",
   "license": "Apache-2.0",
