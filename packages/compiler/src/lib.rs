@@ -2,6 +2,8 @@ pub mod builder;
 
 #[cfg(feature = "incr")]
 mod incr;
+#[cfg(feature = "incr")]
+mod jump;
 pub(crate) mod utils;
 
 pub use crate::builder::TypstFontResolver;
@@ -480,7 +482,7 @@ impl TypstCompileWorld {
         let Some(doc) = self.do_compile_paged()? else {
             return self.get_diag::<TypstPagedDocument>(diagnostics_format);
         };
-        let v = Uint8Array::from(state.update(doc).as_slice()).into();
+        let v = Uint8Array::from(state.update(doc, self.graph.clone()).as_slice()).into();
         Ok(if diagnostics_format != 0 {
             let result = js_sys::Object::new();
             js_sys::Reflect::set(&result, &"result".into(), &v)?;
