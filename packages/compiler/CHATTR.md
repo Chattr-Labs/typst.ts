@@ -10,16 +10,30 @@ the same license.
 ## Changes
 
 - `src/jump.rs` (new): `IncrServer.jump_from_click(page, x, y)` resolves a
-  click on a page of the last compiled document to a source position, using
-  `typst_ide::jump_from_click` for shapes, images and links. Text comes first,
-  so a click on a citation or reference goes to it in the source. Text with
-  no span (a string a template styled) comes back as `{ text, index }`, and a
-  click near text snaps to the nearest glyph.
+  click on a page of the last compiled document to a source position:
+  - Text under the click comes first, then text within 24pt of it, then
+    shapes, images and links via `typst_ide::jump_from_click`. That way a
+    click on a citation or a reference goes to it in the source, not to what
+    it links to, and a page or block background doesn't hide the text on it.
+  - A glyph's box reaches a quarter of the font size below the baseline,
+    for descenders and the gap under lines set tight.
+  - Text with no place in the project's own files comes back as
+    `{ text, index, near, others }`. This is a string a template styled,
+    which Typst gives no span, or text a package wrote: a label, a heading's
+    number or a printed e-mail address. `near` is the nearest of the
+    project's own text on the same line, and `others` is the line's other
+    unplaced text.
 - `src/incr.rs`: `IncrServer` keeps the last compiled document and world and
   exposes `jump_from_click`.
 - `src/lib.rs`: declares the module and passes the world to `IncrServer::update`.
 - `Cargo.toml`: depends on `typst-ide`.
-- `package.json`: version `0.7.0+chattr.1` and this note.
+- `package.json`: version `0.7.0+chattr.2` and this note.
+
+## Versions
+
+- `0.7.0+chattr.2`: text before shapes, text near the click, the descender
+  zone, package text, and `near`/`others` for unplaced text.
+- `0.7.0+chattr.1`: first build with `jump_from_click`.
 
 ## Building
 
