@@ -1,3 +1,6 @@
+// Added by Chattr Labs (2026), under the Apache License 2.0 like the rest of
+// this repository. See CHATTR.md.
+
 //! Click-to-source for the preview: Typst's own `jump_from_click`, run on the
 //! document and world of the incremental server's last compile.
 

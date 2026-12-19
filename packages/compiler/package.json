@@ -1,12 +1,12 @@
 {
   "name": "@myriaddreamin/typst-ts-web-compiler",
-  "version": "0.7.0",
-  "description": "WASM module for Compiling Typst documents in JavaScript environment.",
+  "version": "0.7.0+chattr.1",
+  "description": "Modified build of typst.ts's web compiler (adds IncrServer.jump_from_click). Not an official release; see CHATTR.md.",
   "author": "Myriad-Dreamin",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Myriad-Dreamin/typst.ts"
+    "url": "https://github.com/Chattr-Labs/typst.ts"
   },
   "keywords": [
     "TypeScript",
@@ -33,7 +33,9 @@
     "pkg/typst_ts_web_compiler_bg.wasm",
     "pkg/typst_ts_web_compiler_bg.wasm.d.ts",
     "pkg/typst_ts_web_compiler.mjs",
-    "pkg/typst_ts_web_compiler.d.ts"
+    "pkg/typst_ts_web_compiler.d.ts",
+    "CHATTR.md",
+    "LICENSE"
   ],
   "scripts": {
     "build:dev": "wasm-pack build --target web --scope myriaddreamin --dev -- --no-default-features --features web,misc",

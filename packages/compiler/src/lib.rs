@@ -1,3 +1,5 @@
+// Modified by Chattr Labs (2026): declares the jump module and hands the world to IncrServer::update. See CHATTR.md.
+
 pub mod builder;
 
 #[cfg(feature = "incr")]

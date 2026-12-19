@@ -1,3 +1,5 @@
+// Modified by Chattr Labs (2026): keeps the last compiled document and world, and adds jump_from_click. See CHATTR.md.
+
 use std::sync::Arc;
 
 use reflexo_typst::{BrowserCompilerFeat, TypstDocument, TypstPagedDocument, WorldComputeGraph};

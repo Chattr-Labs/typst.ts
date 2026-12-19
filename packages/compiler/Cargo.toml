@@ -40,6 +40,7 @@ reflexo-typst2vec.workspace = true
 reflexo-typst = { workspace = true, features = ["web"] }
 reflexo-vec2svg.workspace = true
 typst.workspace = true
+# Added by Chattr Labs (2026) for jump_from_click. See CHATTR.md.
 typst-ide.workspace = true
 typst-assets = { workspace = true, optional = true }
 
