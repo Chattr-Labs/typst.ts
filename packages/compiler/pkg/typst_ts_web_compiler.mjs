@@ -276,12 +276,12 @@ if (!('encodeInto' in cachedTextEncoder)) {
 
 let WASM_VECTOR_LEN = 0;
 
-function __wasm_bindgen_func_elem_980(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_980(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_989(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_989(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_37432(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_37432(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_37444(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_37444(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
 const IncrServerFinalization = (typeof FinalizationRegistry === 'undefined')
@@ -372,6 +372,32 @@ export class IncrServer {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
             wasm.incrserver_jump_from_click(retptr, this.__wbg_ptr, page, x, y, isLikeNone(previous) ? 0xFFFFFF : previous ? 1 : 0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeObject(r1);
+            }
+            return takeObject(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Where what is written at `offset` (UTF-16 code units) of the project
+     * file `path` is printed in the last compiled document, or in the one
+     * before it if `previous`; see `jump::locate`.
+     * @param {string} path
+     * @param {number} offset
+     * @param {boolean | null} [previous]
+     * @returns {any}
+     */
+    locate(path, offset, previous) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(path, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.incrserver_locate(retptr, this.__wbg_ptr, ptr0, len0, offset, isLikeNone(previous) ? 0xFFFFFF : previous ? 1 : 0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -1411,7 +1437,7 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return __wasm_bindgen_func_elem_37432(a, state0.b, arg0, arg1);
+                    return __wasm_bindgen_func_elem_37444(a, state0.b, arg0, arg1);
                 } finally {
                     state0.a = a;
                 }
@@ -1521,11 +1547,6 @@ function __wbg_get_imports() {
         const ret = getObject(arg0).value;
         return addHeapObject(ret);
     };
-    imports.wbg.__wbindgen_cast_16b9dd06e091cf36 = function(arg0, arg1) {
-        // Cast intrinsic for `Closure(Closure { dtor_idx: 263, function: Function { arguments: [Externref], shim_idx: 264, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-        const ret = makeMutClosure(arg0, arg1, wasm.__wasm_bindgen_func_elem_993, __wasm_bindgen_func_elem_980);
-        return addHeapObject(ret);
-    };
     imports.wbg.__wbindgen_cast_2241b6af4c4b2941 = function(arg0, arg1) {
         // Cast intrinsic for `Ref(String) -> Externref`.
         const ret = getStringFromWasm0(arg0, arg1);
@@ -1544,6 +1565,11 @@ function __wbg_get_imports() {
     imports.wbg.__wbindgen_cast_d6cd19b81560fd6e = function(arg0) {
         // Cast intrinsic for `F64 -> Externref`.
         const ret = arg0;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbindgen_cast_e9aaf3c74dd8443a = function(arg0, arg1) {
+        // Cast intrinsic for `Closure(Closure { dtor_idx: 262, function: Function { arguments: [Externref], shim_idx: 263, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+        const ret = makeMutClosure(arg0, arg1, wasm.__wasm_bindgen_func_elem_1002, __wasm_bindgen_func_elem_989);
         return addHeapObject(ret);
     };
     imports.wbg.__wbindgen_object_clone_ref = function(arg0) {

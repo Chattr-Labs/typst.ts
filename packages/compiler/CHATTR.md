@@ -23,6 +23,12 @@ the same license.
     number or a printed e-mail address. `near` is the nearest of the
     project's own text on the same line, and `others` is the line's other
     unplaced text.
+- `src/jump.rs`, the way back: `IncrServer.locate(path, offset, previous?)`
+  gives the boxes on the pages of what is written at a source position:
+  prose, math, table cells, captions, footnotes, citations, images, and
+  strings a template prints. What is printed nearest in the same paragraph
+  counts too; a `#set` line or an unused helper gives nothing. A heading also
+  printed in the contents or a running header gives only the heading.
 - `src/incr.rs`: `IncrServer` keeps the last two compiled documents and
   worlds and exposes `jump_from_click(page, x, y, previous?)`. With
   `previous`, the click is answered from the document before the last, so
@@ -30,10 +36,11 @@ the same license.
   layout it shows.
 - `src/lib.rs`: declares the module and passes the world to `IncrServer::update`.
 - `Cargo.toml`: depends on `typst-ide`.
-- `package.json`: version `0.7.0+chattr.3` and this note.
+- `package.json`: version `0.7.0+chattr.4` and this note.
 
 ## Versions
 
+- `0.7.0+chattr.4`: `locate`, from the source to the pages.
 - `0.7.0+chattr.3`: keeps the previous document too (`previous` argument).
 - `0.7.0+chattr.2`: text before shapes, text near the click, the descender
   zone, package text, and `near`/`others` for unplaced text.
@@ -41,6 +48,6 @@ the same license.
 
 ## Building
 
-    wasm-pack build --target web --scope myriaddreamin -- --no-default-features --features web,misc
+    wasm-pack build --target web --scope myriaddreamin -- --no-default-features --features web,misc --config "target.wasm32-unknown-unknown.rustflags=['--remap-path-prefix=$HOME=/build']"
     node ../tools/wasm-debundle.mjs
     npm pack

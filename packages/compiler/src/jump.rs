@@ -2,13 +2,14 @@
 // this repository. See CHATTR.md.
 
 //! Click-to-source for the preview: Typst's own `jump_from_click`, run on the
-//! document and world of the incremental server's last compile.
+//! document and world of the incremental server's last compile. And the way
+//! back, for a preview that follows the cursor: `locate`.
 
 use typst::diag::FileResult;
 use typst::foundations::{Bytes, Datetime};
-use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
+use typst::layout::{Abs, Frame, FrameItem, Point, Size, Transform};
 use typst::visualize::FillRule;
-use typst::syntax::{FileId, Source, Span, SyntaxKind};
+use typst::syntax::{ast, FileId, LinkedNode, Side, Source, Span, SyntaxKind};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, World};
@@ -393,6 +394,310 @@ fn nearest_in(frame: &Frame, ts: Transform, click: Point, best: &mut Option<(f64
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// Something printed that comes from the file the cursor is in.
+struct Placed {
+    /// The bytes of the source it comes from.
+    start: usize,
+    end: usize,
+    /// Its place among the pages' items, in the order they are laid out.
+    order: usize,
+    /// Text or an image, rather than a shape (a border, a background).
+    content: bool,
+    spot: Spot,
+}
+
+/// A box on a page, in points.
+#[derive(Clone, Copy, PartialEq)]
+struct Spot {
+    page: usize,
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+}
+
+/// Where what is written at `offset` (UTF-16 code units) of the project file
+/// `path` ("/main.typ") is printed: an array of `{ page, left, top, width,
+/// height }`, the box of the run of text (or the image) in points on that
+/// 0-based page. Empty if nothing near the cursor is printed.
+///
+/// `typst_ide::jump_from_cursor` only knows words and math letters, and
+/// gives the start of their paragraph. This gives the line, for whatever the
+/// compiler knows the source of, or for what is printed closest by in the
+/// source: within the same paragraph or call, so that a `#set` line or a
+/// helper function doesn't lead somewhere unrelated.
+///
+/// More than one box means the same source is printed several times (text
+/// inside a function the paper calls repeatedly). A heading that is also in
+/// the contents or a running header gives only the heading itself.
+pub(crate) fn locate(
+    world: &dyn World,
+    doc: &TypstPagedDocument,
+    path: &str,
+    offset: usize,
+) -> Result<JsValue, JsValue> {
+    let out = js_sys::Array::new();
+    for spot in spots(world, doc, path, offset) {
+        let obj = js_sys::Object::new();
+        set(&obj, "page", (spot.page as f64).into())?;
+        set(&obj, "left", spot.left.into())?;
+        set(&obj, "top", spot.top.into())?;
+        set(&obj, "width", spot.width.into())?;
+        set(&obj, "height", spot.height.into())?;
+        out.push(&obj.into());
+    }
+    Ok(out.into())
+}
+
+fn spots(world: &dyn World, doc: &TypstPagedDocument, path: &str, offset: usize) -> Vec<Spot> {
+    let id = world.main().join(path);
+    let Ok(source) = world.source(id) else { return vec![] };
+    let len = source.text().len();
+    let cursor = source.lines().utf16_to_byte(offset).unwrap_or(len);
+
+    let mut walk = Walk { source: &source, page: 0, order: 0, last: None, placed: vec![] };
+    for (i, page) in doc.pages.iter().enumerate() {
+        walk.page = i;
+        walk.frame(&page.frame, Transform::identity());
+    }
+    let placed = walk.placed;
+
+    let root = LinkedNode::new(source.root());
+    let (from, to) = region(&root, cursor);
+    // How far from the cursor, with what it touches first; of those, the
+    // smallest piece of source (a letter, not the call around it); and of
+    // the letters either side of the cursor, the one before it.
+    let key = |p: &Placed| {
+        let away = if cursor < p.start { p.start - cursor } else { cursor.saturating_sub(p.end) };
+        (away, !p.content, p.end - p.start, p.start >= cursor)
+    };
+    let best = placed.iter().filter(|p| from < to && p.start < to && p.end > from).map(|p| (key(p), p.start, p.end)).min();
+
+    // A string a template prints (a title, an author's name) has no place in
+    // the source that the compiler knows, so it is found by its text.
+    if best.map_or(true, |((away, ..), ..)| away > 0) {
+        if let Some(text) = string_at(&root, cursor) {
+            let mut found = None;
+            for (i, page) in doc.pages.iter().enumerate() {
+                unplaced_text(&page.frame, Transform::identity(), i, &text, &mut found);
+            }
+            if let Some((_, spot)) = found {
+                return vec![spot];
+            }
+        }
+    }
+
+    let Some((_, start, end)) = best else { return vec![] };
+    // Each time it is printed: its pieces that follow one another (the
+    // letters and lines of what a call wrote).
+    let mut printings: Vec<&[Placed]> = vec![];
+    let mut i = 0;
+    while i < placed.len() {
+        let same = placed[i..].iter().take_while(|p| p.start == start && p.end == end).count();
+        if same > 0 {
+            printings.push(&placed[i..i + same]);
+        }
+        i += same.max(1);
+    }
+    if printings.len() > 1 {
+        // Printed more than once. The text itself has more of the source
+        // around it printed around it than a copy (in the contents, or a
+        // running header) does. Text in a function called repeatedly has
+        // about as much each time, and all of those are kept.
+        let around = |pieces: &[Placed]| {
+            let first = pieces[0].order;
+            let last = first + pieces.len();
+            placed[first.saturating_sub(AROUND)..(last + AROUND).min(placed.len())]
+                .iter()
+                .filter(|p| p.content && p.end + AROUND >= start && p.start <= end + AROUND)
+                .count()
+        };
+        let counts: Vec<usize> = printings.iter().map(|pieces| around(pieces)).collect();
+        let most = counts.iter().copied().max().unwrap_or(0);
+        let mut counts = counts.into_iter();
+        printings.retain(|_| counts.next().is_some_and(|n| n * 5 >= most * 4));
+    }
+    let mut out: Vec<Spot> = printings.into_iter().flatten().map(|p| p.spot).collect();
+    out.dedup();
+    out
+}
+
+/// How much around text is compared to tell it from its copies: bytes of
+/// source, and letters on the page.
+const AROUND: usize = 400;
+
+/// The stretch of source in which something printed counts as being at the
+/// cursor: the paragraph (up to the blank lines around it, or a `#set`,
+/// `#show`, `#let` or `#import`), or, in one of those, only that. A comment
+/// prints nothing.
+fn region(root: &LinkedNode, cursor: usize) -> (usize, usize) {
+    let leaf = root.leaf_at(cursor, Side::Before).or_else(|| root.leaf_at(cursor, Side::After));
+    let statement = |kind: SyntaxKind| {
+        matches!(
+            kind,
+            SyntaxKind::SetRule | SyntaxKind::ShowRule | SyntaxKind::LetBinding | SyntaxKind::ModuleImport
+        )
+    };
+    if leaf.as_ref().is_some_and(|n| matches!(n.kind(), SyntaxKind::LineComment | SyntaxKind::BlockComment)) {
+        return (cursor, cursor);
+    }
+    let mut node = leaf;
+    let mut around = None;
+    while let Some(n) = node {
+        if statement(n.kind()) {
+            return (n.range().start, n.range().end);
+        }
+        // The innermost markup with blank lines (or the like) in it: a paragraph of a
+        // paper that is one big argument to a template.
+        if around.is_none() && n.kind() == SyntaxKind::Markup {
+            let (mut from, mut to, mut split) = (n.range().start, n.range().end, false);
+            for child in n.children().filter(|c| c.kind() == SyntaxKind::Parbreak || statement(c.kind())) {
+                split = true;
+                let range = child.range();
+                // On the blank lines: the paragraphs on both sides.
+                if range.end <= cursor {
+                    from = from.max(range.end);
+                } else if range.start >= cursor {
+                    to = to.min(range.start);
+                }
+            }
+            if split || n.parent().is_none() {
+                around = Some((from, to));
+            }
+        }
+        node = n.parent().cloned();
+    }
+    around.unwrap_or((0, root.range().end))
+}
+
+/// The text of the string the cursor is in, if there is enough of it to
+/// look for.
+fn string_at(root: &LinkedNode, cursor: usize) -> Option<String> {
+    [Side::Before, Side::After].into_iter().find_map(|side| {
+        let leaf = root.leaf_at(cursor, side)?;
+        let text = leaf.cast::<ast::Str>()?.get().trim().to_string();
+        (text.chars().count() >= 4).then_some(text)
+    })
+}
+
+/// The longest run of text without a source that is, or holds, or is part
+/// of (one line of it) `wanted`.
+fn unplaced_text(frame: &Frame, ts: Transform, page: usize, wanted: &str, best: &mut Option<(usize, Spot)>) {
+    for &(pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let ts = ts.pre_concat(Transform::translate(pos.x, pos.y)).pre_concat(group.transform);
+                unplaced_text(&group.frame, ts, page, wanted, best);
+            }
+            FrameItem::Text(text) if text.glyphs.iter().all(|g| g.span.0.is_detached()) => {
+                let run = text.text.trim();
+                let shared = if run.contains(wanted) {
+                    wanted.len()
+                } else if run.chars().count() >= 4 && wanted.contains(run) {
+                    run.len()
+                } else {
+                    continue;
+                };
+                if best.as_ref().map_or(true, |(most, _)| shared > *most) {
+                    let spot = spot(page, ts, Point::new(pos.x, pos.y - text.size), Size::new(text.width(), text.size * (1.0 + DESCENT)));
+                    *best = Some((shared, spot));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A box in a frame, as a box on the page.
+fn spot(page: usize, ts: Transform, at: Point, size: Size) -> Spot {
+    let (mut l, mut r, mut t, mut b) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for (x, y) in [(at.x, at.y), (at.x + size.x, at.y), (at.x, at.y + size.y), (at.x + size.x, at.y + size.y)] {
+        let p = Point::new(x, y).transform(ts);
+        l = l.min(p.x.to_pt());
+        r = r.max(p.x.to_pt());
+        t = t.min(p.y.to_pt());
+        b = b.max(p.y.to_pt());
+    }
+    Spot { page, left: l, top: t, width: r - l, height: b - t }
+}
+
+/// Collects what the pages print that comes from one file.
+struct Walk<'a> {
+    source: &'a Source,
+    page: usize,
+    order: usize,
+    /// The last span looked up, as neighbouring letters share theirs.
+    last: Option<(Span, Option<(usize, usize, bool)>)>,
+    placed: Vec<Placed>,
+}
+
+impl Walk<'_> {
+    /// Where a span is in the file: its bytes, and whether it is text whose
+    /// letters each have their own place in it.
+    fn range(&mut self, span: Span) -> Option<(usize, usize, bool)> {
+        if span.id() != Some(self.source.id()) {
+            return None;
+        }
+        if let Some((known, range)) = self.last {
+            if known == span {
+                return range;
+            }
+        }
+        let range = self.source.find(span).map(|node| {
+            let r = node.range();
+            (r.start, r.end, matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText))
+        });
+        self.last = Some((span, range));
+        range
+    }
+
+    fn add(&mut self, start: usize, end: usize, content: bool, spot: Spot) {
+        self.placed.push(Placed { start, end, order: self.order, content, spot });
+        self.order += 1;
+    }
+
+    fn frame(&mut self, frame: &Frame, ts: Transform) {
+        for &(pos, ref item) in frame.items() {
+            match item {
+                FrameItem::Group(group) => {
+                    let ts = ts.pre_concat(Transform::translate(pos.x, pos.y)).pre_concat(group.transform);
+                    self.frame(&group.frame, ts);
+                }
+                FrameItem::Text(text) => {
+                    let mut line = None;
+                    for glyph in &text.glyphs {
+                        let Some((start, end, letters)) = self.range(glyph.span.0) else { continue };
+                        let (start, end) = if letters {
+                            let from = (start + usize::from(glyph.span.1)).min(end);
+                            (from, (from + glyph.range().len()).min(end))
+                        } else {
+                            (start, end)
+                        };
+                        let page = self.page;
+                        let spot = *line.get_or_insert_with(|| {
+                            let size = Size::new(text.width(), text.size * (1.0 + DESCENT));
+                            spot(page, ts, Point::new(pos.x, pos.y - text.size), size)
+                        });
+                        self.add(start, end, true, spot);
+                    }
+                }
+                FrameItem::Image(_, size, span) => {
+                    if let Some((start, end, _)) = self.range(*span) {
+                        self.add(start, end, true, spot(self.page, ts, pos, *size));
+                    }
+                }
+                FrameItem::Shape(shape, span) => {
+                    if let Some((start, end, _)) = self.range(*span) {
+                        let bbox = shape.geometry.bbox_size();
+                        self.add(start, end, false, spot(self.page, ts, pos, bbox));
+                    }
+                }
+                _ => {}
+            }
         }
     }
 }

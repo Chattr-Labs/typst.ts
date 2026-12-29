@@ -1,4 +1,4 @@
-// Modified by Chattr Labs (2026): keeps the last two compiled documents and worlds, and adds jump_from_click. See CHATTR.md.
+// Modified by Chattr Labs (2026): keeps the last two compiled documents and worlds, and adds jump_from_click and locate. See CHATTR.md.
 
 use std::sync::Arc;
 
@@ -71,4 +71,14 @@ impl IncrServer {
         crate::jump::jump(&graph.snap.world, doc, page as usize, x, y)
     }
 
+    /// Where what is written at `offset` (UTF-16 code units) of the project
+    /// file `path` is printed in the last compiled document, or in the one
+    /// before it if `previous`; see `jump::locate`.
+    pub fn locate(&self, path: &str, offset: u32, previous: Option<bool>) -> Result<JsValue, JsValue> {
+        let compiled = if previous.unwrap_or(false) { &self.previous } else { &self.last };
+        let Some((doc, graph)) = compiled else {
+            return Ok(js_sys::Array::new().into());
+        };
+        crate::jump::locate(&graph.snap.world, doc, path, offset as usize)
+    }
 }
